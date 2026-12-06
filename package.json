@@ -45,10 +45,18 @@
       }
     ],
     "bus": {
-      "file-preview:file": { "kind": "resource" },
-      "file-preview:info": { "kind": "request" },
-      "file-preview:text": { "kind": "request" },
-      "file-preview:shown": { "kind": "state" }
+      "file-preview:file": {
+        "kind": "resource"
+      },
+      "file-preview:info": {
+        "kind": "request"
+      },
+      "file-preview:text": {
+        "kind": "request"
+      },
+      "file-preview:shown": {
+        "kind": "state"
+      }
     }
   },
   "peerDependencies": {
@@ -63,7 +71,7 @@
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "^1.8.0",
-    "@gang-of-beads/pi-web-plugin-api": "file:/tmp/orgreview/pi-web/packages/pi-web-plugin-api",
+    "@gang-of-beads/pi-web-plugin-api": "^0.1.0-alpha.11",
     "@types/node": "^24.13.3",
     "esbuild": "^0.28.2",
     "happy-dom": "^20.11.1",
