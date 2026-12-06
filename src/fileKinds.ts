@@ -30,7 +30,7 @@ const TEXT = [
 ];
 
 const TABLE: ReadonlyMap<string, FileKind> = new Map<string, FileKind>([
-  // SVG is drawn as it is; there is nothing to make a still of.
+  // SVG and ICO are drawn as they are; a still would cost more than the file.
   ...IMAGE_INLINE.map((extension): [string, FileKind] => [extension, { kind: "image", inline: true, still: extension !== "svg" && extension !== "ico" }]),
   ...IMAGE_STILL_ONLY.map((extension): [string, FileKind] => [extension, { kind: "image", inline: false, still: true }]),
   ...VIDEO_INLINE.map((extension): [string, FileKind] => [extension, { kind: "video", inline: true, still: true }]),
@@ -82,6 +82,9 @@ export const CHANNELS = {
 } as const;
 
 export const TOOL_NAME = "show_file";
+
+/** At most this many bytes of a text file are read: what is sent must stay under the bus's 64 KiB a value. */
+export const TEXT_READ_BYTES = 32 * 1024;
 
 /**
  * The custom session entry the extension appends once a turn's files were shown: the row PI WEB

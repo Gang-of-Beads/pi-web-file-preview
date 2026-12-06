@@ -30,6 +30,14 @@ export class PreviewSettingsStore {
   constructor(private readonly storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined = typeof localStorage === "undefined" ? undefined : localStorage) {
     this.current = this.read();
     connection()?.addEventListener?.("change", () => { this.tell(); });
+    // Another tab of this browser saved: previews here follow it too.
+    if (typeof window !== "undefined") {
+      window.addEventListener("storage", (event) => {
+        if (event.key !== STORAGE_KEY && event.key !== null) return;
+        this.current = this.read();
+        this.tell();
+      });
+    }
   }
 
   private read(): PreviewSettings {

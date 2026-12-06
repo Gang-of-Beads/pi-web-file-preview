@@ -62,7 +62,7 @@ var TEXT = [
   "proto"
 ];
 var TABLE = new Map([
-  // SVG is drawn as it is; there is nothing to make a still of.
+  // SVG and ICO are drawn as they are; a still would cost more than the file.
   ...IMAGE_INLINE.map((extension) => [extension, { kind: "image", inline: true, still: extension !== "svg" && extension !== "ico" }]),
   ...IMAGE_STILL_ONLY.map((extension) => [extension, { kind: "image", inline: false, still: true }]),
   ...VIDEO_INLINE.map((extension) => [extension, { kind: "video", inline: true, still: true }]),
@@ -104,6 +104,7 @@ var CHANNELS = {
   /** state: the files shown in this session, newest last, without their paths. */
   shown: "file-preview:shown"
 };
+var TEXT_READ_BYTES = 32 * 1024;
 var ENTRY_TYPE = "file-preview";
 
 // src/networkPolicy.ts
@@ -420,7 +421,7 @@ var FilePreviewCard = class extends HTMLElement {
       if (src === void 0) return;
       const image = element("img", { src, alt: this.file?.name ?? "", decoding: "async" });
       image.addEventListener("error", () => {
-        this.media.replaceChildren(kind.inline ? this.tapKey(`Show image \xB7 ${this.sizeWords()}`, showOriginal) : element("span", { class: "note" }, "No preview on this machine; download it to see it."));
+        this.media.replaceChildren(kind.inline ? this.tapKey(`Show image \xB7 ${this.sizeWords()}`, showOriginal) : element("span", { class: "note" }, "The preview could not be loaded; download the file to see it."));
       }, { once: true });
       this.media.replaceChildren(image, ...kind.inline ? [this.tapKey(`Full size \xB7 ${this.sizeWords()}`, showOriginal, "tap over")] : []);
       if (!kind.inline) this.note.textContent = `A preview; download the .${extensionOf(this.file?.name ?? "")} file for the original.`;
@@ -578,6 +579,13 @@ var PreviewSettingsStore = class {
     connection()?.addEventListener?.("change", () => {
       this.tell();
     });
+    if (typeof window !== "undefined") {
+      window.addEventListener("storage", (event) => {
+        if (event.key !== STORAGE_KEY && event.key !== null) return;
+        this.current = this.read();
+        this.tell();
+      });
+    }
   }
   read() {
     try {
@@ -662,7 +670,7 @@ var TIER_FIELDS = [
   { key: "videos", label: "Videos", options: [["ready", "Cover and player, ready to play"], ["cover", "Cover only; the video on tap"], ["tap", "Nothing until tapped"]] },
   { key: "audio", label: "Audio", options: [["ready", "Player reads the length"], ["tap", "Player reads nothing until played"]] },
   { key: "documents", label: "PDFs and web pages", options: [["show", "Open in place, up to the size limit"], ["tap", "On tap"]] },
-  { key: "text", label: "Text and code (32 KB at most)", options: [["show", "Show"], ["tap", "On tap"]] }
+  { key: "text", label: `Text and code (${formatBytes(TEXT_READ_BYTES)} at most)`, options: [["show", "Show"], ["tap", "On tap"]] }
 ];
 function settingsPage(html, store, context) {
   const settings = store.settings;
@@ -734,7 +742,7 @@ var plugin = {
           tag: ENTRY_TYPE,
           render: (view) => {
             const entry = previewEntryOf(view.payload);
-            if (entry === void 0 || entry.files.length === 0) return html`<small>No files were shown.</small>`;
+            if (entry === void 0 || entry.files.length === 0) return html`<small>This preview could not be read.</small>`;
             const bus = view.session?.bus;
             return html`<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:var(--pi-space-2,8px);min-width:0">
               ${entry.caption === void 0 ? "" : html`<div style="font-weight:600">${entry.caption}</div>`}

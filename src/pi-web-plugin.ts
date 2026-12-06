@@ -1,5 +1,5 @@
 import type { GlobalPanelContext, HtmlTemplateTag, MessageRendererViewModel, PiWebPlugin } from "@gang-of-beads/pi-web-plugin-api/plugin-api";
-import { ENTRY_TYPE } from "./fileKinds.js";
+import { ENTRY_TYPE, formatBytes, TEXT_READ_BYTES } from "./fileKinds.js";
 import type { PreviewSettings, TierPolicy } from "./networkPolicy.js";
 import { defineCard, setCardHost, type PageFile } from "./previewCard.js";
 import { PreviewSettingsStore } from "./settings.js";
@@ -39,7 +39,7 @@ const TIER_FIELDS: readonly { key: keyof Omit<TierPolicy, "autoLimitMB">; label:
   { key: "videos", label: "Videos", options: [["ready", "Cover and player, ready to play"], ["cover", "Cover only; the video on tap"], ["tap", "Nothing until tapped"]] },
   { key: "audio", label: "Audio", options: [["ready", "Player reads the length"], ["tap", "Player reads nothing until played"]] },
   { key: "documents", label: "PDFs and web pages", options: [["show", "Open in place, up to the size limit"], ["tap", "On tap"]] },
-  { key: "text", label: "Text and code (32 KB at most)", options: [["show", "Show"], ["tap", "On tap"]] },
+  { key: "text", label: `Text and code (${formatBytes(TEXT_READ_BYTES)} at most)`, options: [["show", "Show"], ["tap", "On tap"]] },
 ];
 
 function settingsPage(html: HtmlTemplateTag, store: PreviewSettingsStore, context: GlobalPanelContext) {
@@ -101,7 +101,7 @@ const plugin: PiWebPlugin = {
           tag: ENTRY_TYPE,
           render: (view: MessageRendererViewModel) => {
             const entry = previewEntryOf(view.payload);
-            if (entry === undefined || entry.files.length === 0) return html`<small>No files were shown.</small>`;
+            if (entry === undefined || entry.files.length === 0) return html`<small>This preview could not be read.</small>`;
             const bus = view.session?.bus;
             return html`<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:var(--pi-space-2,8px);min-width:0">
               ${entry.caption === undefined ? "" : html`<div style="font-weight:600">${entry.caption}</div>`}

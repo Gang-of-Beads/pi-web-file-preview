@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { extensionOf } from "./fileKinds.js";
+import { extensionOf, TEXT_READ_BYTES } from "./fileKinds.js";
 
 /**
  * What the extension makes of a file besides the file itself: a WebP still (a photo's thumbnail, a
@@ -112,7 +112,7 @@ export class Media {
       await this.exec(tools.magick, [`${coder}:${path}[0]`, "-auto-orient", "-thumbnail", `${String(STILL_SIDE)}x${String(STILL_SIDE)}>`, "-quality", "72", `WEBP:${out}`], TOOL_TIMEOUT_MS);
       return;
     }
-    if (!tools.ffmpeg) throw new Error("this machine has neither ImageMagick nor ffmpeg to make a thumbnail");
+    if (!tools.ffmpeg) throw new Error(tools.magick === undefined ? "this machine has neither ImageMagick nor ffmpeg to make a thumbnail" : `this machine has no ffmpeg, and ImageMagick is not asked to read .${extensionOf(path)} files`);
     await this.exec("ffmpeg", ["-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", ...FFMPEG_IMAGE, "-i", path, "-frames:v", "1", "-vf", `scale='min(${String(STILL_SIDE)},iw)':'min(${String(STILL_SIDE)},ih)':force_original_aspect_ratio=decrease`, "-c:v", "libwebp", "-quality", "72", "-y", out], TOOL_TIMEOUT_MS);
   }
 
@@ -185,8 +185,6 @@ export function parseProbe(json: string): MediaFacts {
   };
 }
 
-/** At most this many bytes of text are read: what is sent must stay under the bus's 64 KiB a value. */
-export const TEXT_READ_BYTES = 32 * 1024;
 const MAX_TEXT_JSON_BYTES = 60 * 1024;
 
 export interface TextHead {

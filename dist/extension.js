@@ -70,7 +70,7 @@ var TEXT = [
   "proto"
 ];
 var TABLE = new Map([
-  // SVG is drawn as it is; there is nothing to make a still of.
+  // SVG and ICO are drawn as they are; a still would cost more than the file.
   ...IMAGE_INLINE.map((extension) => [extension, { kind: "image", inline: true, still: extension !== "svg" && extension !== "ico" }]),
   ...IMAGE_STILL_ONLY.map((extension) => [extension, { kind: "image", inline: false, still: true }]),
   ...VIDEO_INLINE.map((extension) => [extension, { kind: "video", inline: true, still: true }]),
@@ -113,6 +113,7 @@ var CHANNELS = {
   shown: "file-preview:shown"
 };
 var TOOL_NAME = "show_file";
+var TEXT_READ_BYTES = 32 * 1024;
 var ENTRY_TYPE = "file-preview";
 
 // src/media.ts
@@ -218,7 +219,7 @@ var Media = class {
       await this.exec(tools.magick, [`${coder}:${path}[0]`, "-auto-orient", "-thumbnail", `${String(STILL_SIDE)}x${String(STILL_SIDE)}>`, "-quality", "72", `WEBP:${out}`], TOOL_TIMEOUT_MS);
       return;
     }
-    if (!tools.ffmpeg) throw new Error("this machine has neither ImageMagick nor ffmpeg to make a thumbnail");
+    if (!tools.ffmpeg) throw new Error(tools.magick === void 0 ? "this machine has neither ImageMagick nor ffmpeg to make a thumbnail" : `this machine has no ffmpeg, and ImageMagick is not asked to read .${extensionOf(path)} files`);
     await this.exec("ffmpeg", ["-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", ...FFMPEG_IMAGE, "-i", path, "-frames:v", "1", "-vf", `scale='min(${String(STILL_SIDE)},iw)':'min(${String(STILL_SIDE)},ih)':force_original_aspect_ratio=decrease`, "-c:v", "libwebp", "-quality", "72", "-y", out], TOOL_TIMEOUT_MS);
   }
   /** Pixels and duration where ffprobe can read them; nothing where it cannot, which is no error. */
@@ -286,7 +287,6 @@ function parseProbe(json) {
     ...durationS === void 0 ? {} : { durationS }
   };
 }
-var TEXT_READ_BYTES = 32 * 1024;
 var MAX_TEXT_JSON_BYTES = 60 * 1024;
 async function readTextHead(path, bytes = TEXT_READ_BYTES) {
   const file = await open(path, "r");

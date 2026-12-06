@@ -38,7 +38,7 @@ export interface TierPolicy {
   readonly audio: "ready" | "tap";
   /** PDFs and web pages: `show` opens them in place up to the limit; `tap`: on tap. */
   readonly documents: "show" | "tap";
-  /** Text and code, at most 32 KB of it: `show` or `tap`. */
+  /** Text and code, at most `TEXT_READ_BYTES` of it: `show` or `tap`. */
   readonly text: "show" | "tap";
   /** Above this a photo, PDF or page does not load by itself; a thumbnail or cover still may. */
   readonly autoLimitMB: number;

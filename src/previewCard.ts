@@ -262,8 +262,8 @@ export class FilePreviewCard extends HTMLElement {
       if (src === undefined) return;
       const image = element("img", { src, alt: this.file?.name ?? "", decoding: "async" });
       image.addEventListener("error", () => {
-        // This machine cannot make a thumbnail: the reader can still ask for the photo.
-        this.media.replaceChildren(kind.inline ? this.tapKey(`Show image · ${this.sizeWords()}`, showOriginal) : element("span", { class: "note" }, "No preview on this machine; download it to see it."));
+        // No still came (none can be made here, or it did not load): the reader can still ask for the photo.
+        this.media.replaceChildren(kind.inline ? this.tapKey(`Show image · ${this.sizeWords()}`, showOriginal) : element("span", { class: "note" }, "The preview could not be loaded; download the file to see it."));
       }, { once: true });
       this.media.replaceChildren(image, ...(kind.inline ? [this.tapKey(`Full size · ${this.sizeWords()}`, showOriginal, "tap over")] : []));
       if (!kind.inline) this.note.textContent = `A preview; download the .${extensionOf(this.file?.name ?? "")} file for the original.`;
