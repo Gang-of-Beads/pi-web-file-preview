@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- **Go to → File preview** is drawn as PI WEB's own list, like the Updates page: a group per network, each kind of file a row of short options with what the chosen one does under it, the size limit as 1, 5, 25 or 100 MB, and Reset under the last group.
+- A card on a page that cannot load the files the agent shows now says to reload the page, or to update PI WEB on the machine whose address you opened, instead of "Update PI WEB on this machine": the usual cause is a page left open across an update, or one opened from another machine.
+
 ## 0.1.0
 
 - First release. The agent shows files with `show_file`, and PI WEB draws them natively in the transcript: images (full screen on tap), video and audio in the browser's players with seeking, PDFs and web pages in place, Markdown, CSV, JSON and other text, and a download for every file. A HEIC photo or an AVI video gets a preview the agent's machine makes, with the original as a download.

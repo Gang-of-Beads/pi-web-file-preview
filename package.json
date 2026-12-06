@@ -1,6 +1,6 @@
 {
   "name": "@gang-of-beads/pi-web-file-preview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pi package that lets the agent show files in PI WEB: images, video and audio that play and seek, PDFs, web pages and text, drawn natively with a download, loaded lazily by a per-device Wi-Fi and cellular policy.",
   "license": "MIT",
   "type": "module",
