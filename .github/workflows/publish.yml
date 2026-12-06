@@ -50,8 +50,6 @@ jobs:
           fi
 
       # Skipped when the version is already on npm, so a rerun of a released tag
-      # only repairs the GitHub Release.
-      # Skipped when the version is already on npm, so a rerun of a released tag
       # only repairs the GitHub Release. Trusted publishing (OIDC) with provenance.
       - name: Publish to npm
         if: startsWith(github.ref, 'refs/tags/')

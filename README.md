@@ -6,7 +6,7 @@ A Pi package that lets the agent show you files in [PI WEB](https://github.com/G
 pi install npm:@gang-of-beads/pi-web-file-preview
 ```
 
-It needs PI WEB with extension-bus resource channels (plugin API `0.1.0-alpha.11`). On an older PI WEB the cards say so and load nothing.
+It needs PI WEB `2.202612.3` or later, which has extension-bus resource channels (plugin API `0.1.0-alpha.11`). On an older PI WEB the cards say so and load nothing.
 
 ## What the agent gets
 
