@@ -37,6 +37,7 @@ describe("the settings page", () => {
     const images = groups[2]?.rows[0];
     expect(images).toMatchObject({ value: "Preview", detail: "A small preview; the image on tap." });
     expect(images?.choice?.options.map((option) => option.label)).toEqual(["Full", "Preview", "Tap"]);
+    for (const group of groups.slice(1)) for (const row of group.rows.slice(0, 5)) expect(row.choice?.options.length).toBeGreaterThan(0);
     expect(groups[1]?.rows[5]).toMatchObject({ value: "25 MB" });
   });
 

@@ -83,7 +83,7 @@ function choiceRow(id: string, title: string, options: readonly Option[], select
   };
 }
 
-/** The settings page as the host's list: one group per network, a row per kind of file, the chosen option in its detail. */
+/** The settings page as the host's list: a device group, then one group per network tier with a row per kind of file; each row shows the chosen option as its value and what it does as its detail. */
 export function settingsListModel(settings: PreviewSettings, network: keyof typeof NETWORK_WORDS, tier: "unmetered" | "metered", save: (next: PreviewSettings) => void, reset: () => void): PluginListModel {
   const tierGroup = (key: "unmetered" | "metered", heading: string): PluginListGroup => {
     const policy = settings[key];
