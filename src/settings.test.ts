@@ -27,12 +27,18 @@ describe("the loading choices", () => {
     expect(told).toBe(1);
     window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
     expect(told).toBe(1);
+    storage.removeItem("pi-web-file-preview.settings");
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    expect(here.settings).toEqual(DEFAULT_SETTINGS);
+    expect(told).toBe(2);
   });
 
   it("go back to the defaults on reset", () => {
-    const store = new PreviewSettingsStore(memoryStorage());
+    const storage = memoryStorage();
+    const store = new PreviewSettingsStore(storage);
     store.save({ ...DEFAULT_SETTINGS, unknownAs: "metered" });
     store.reset();
     expect(store.settings).toEqual(DEFAULT_SETTINGS);
+    expect(new PreviewSettingsStore(storage).settings).toEqual(DEFAULT_SETTINGS);
   });
 });
