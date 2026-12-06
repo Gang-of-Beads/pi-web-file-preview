@@ -32,7 +32,7 @@ const MAX_CACHED_STILLS = 400;
 
 const VIDEO_DEMUXERS: Readonly<Record<string, string>> = {
   mp4: "mov", m4v: "mov", mov: "mov", "3gp": "mov",
-  mkv: "matroska", webm: "matroska", ogv: "ogg", avi: "avi", flv: "flv", wmv: "asf", mpg: "mpeg", mpeg: "mpeg", ts: "mpegts",
+  mkv: "matroska", webm: "matroska", ogv: "ogg", avi: "avi", flv: "flv", wmv: "asf", mpg: "mpeg", mpeg: "mpeg",
 };
 const AUDIO_DEMUXERS: Readonly<Record<string, string>> = { mp3: "mp3", m4a: "mov", aac: "aac", flac: "flac", ogg: "ogg", oga: "ogg", wav: "wav" };
 /** ImageMagick's coder for each photo type it is asked to read. */

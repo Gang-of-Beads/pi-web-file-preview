@@ -2,7 +2,7 @@
 var IMAGE_INLINE = ["avif", "bmp", "gif", "ico", "jpeg", "jpg", "png", "svg", "webp"];
 var IMAGE_STILL_ONLY = ["heic", "heif", "tif", "tiff"];
 var VIDEO_INLINE = ["m4v", "mkv", "mov", "mp4", "ogv", "webm"];
-var VIDEO_STILL_ONLY = ["avi", "flv", "wmv", "mpg", "mpeg", "3gp", "ts"];
+var VIDEO_STILL_ONLY = ["avi", "flv", "wmv", "mpg", "mpeg", "3gp"];
 var AUDIO_INLINE = ["aac", "flac", "m4a", "mp3", "oga", "ogg", "wav"];
 var TEXT = [
   "txt",

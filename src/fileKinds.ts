@@ -20,7 +20,8 @@ export interface FileKind {
 const IMAGE_INLINE = ["avif", "bmp", "gif", "ico", "jpeg", "jpg", "png", "svg", "webp"];
 const IMAGE_STILL_ONLY = ["heic", "heif", "tif", "tiff"];
 const VIDEO_INLINE = ["m4v", "mkv", "mov", "mp4", "ogv", "webm"];
-const VIDEO_STILL_ONLY = ["avi", "flv", "wmv", "mpg", "mpeg", "3gp", "ts"];
+// .ts is left out: it is treated as TypeScript (text), not MPEG-TS.
+const VIDEO_STILL_ONLY = ["avi", "flv", "wmv", "mpg", "mpeg", "3gp"];
 const AUDIO_INLINE = ["aac", "flac", "m4a", "mp3", "oga", "ogg", "wav"];
 const TEXT = [
   "txt", "log", "md", "markdown", "csv", "tsv", "json", "jsonl", "ndjson", "yaml", "yml", "toml", "xml", "ini", "conf", "cfg", "env",
