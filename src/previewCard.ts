@@ -169,7 +169,7 @@ export class FilePreviewCard extends HTMLElement {
     this.writeMeta();
     if (download === undefined) {
       this.media.remove();
-      this.note.textContent = "Update PI WEB on this machine to preview and download files shown by the agent.";
+      this.note.textContent = "This page cannot load files the agent shows. Reload it, or update PI WEB on the machine whose address you opened (2.202612.3 or later).";
       return;
     }
     if (!kind.inline && kind.kind !== "text" && kind.kind !== "other" && !kind.still) this.note.textContent = `This browser cannot show .${extensionOf(file.name)} files; download it to open it.`;

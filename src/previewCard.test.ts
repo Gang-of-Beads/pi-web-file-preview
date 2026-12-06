@@ -118,7 +118,7 @@ describe("a shown file's card", () => {
   it("says to update PI WEB where the host serves no resources, and loads nothing", async () => {
     const bus = fakeBus();
     const root = await card({ name: "shot.png" }, { ...bus, resourceUrl: undefined } as unknown as PluginSessionBus);
-    expect(root.querySelector(".note")?.textContent).toContain("Update PI WEB");
+    expect(root.querySelector(".note")?.textContent).toContain("Reload it, or update PI WEB");
     expect(root.querySelector("img, a[download]")).toBeNull();
     expect(bus.asked).toEqual([]);
   });

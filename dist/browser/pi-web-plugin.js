@@ -309,7 +309,7 @@ var FilePreviewCard = class extends HTMLElement {
     this.writeMeta();
     if (download === void 0) {
       this.media.remove();
-      this.note.textContent = "Update PI WEB on this machine to preview and download files shown by the agent.";
+      this.note.textContent = "This page cannot load files the agent shows. Reload it, or update PI WEB on the machine whose address you opened (2.202612.3 or later).";
       return;
     }
     if (!kind.inline && kind.kind !== "text" && kind.kind !== "other" && !kind.still) this.note.textContent = `This browser cannot show .${extensionOf(file.name)} files; download it to open it.`;
@@ -664,66 +664,102 @@ function previewEntryOf(payload) {
     ...caption === void 0 || caption === "" ? {} : { caption }
   };
 }
-var NETWORK_WORDS = { unmetered: "Wi-Fi or wired", metered: "cellular or data saver", unknown: "not reported by this browser" };
+var NETWORK_WORDS = { unmetered: "Wi-Fi or wired", metered: "Cellular or data saver", unknown: "Not reported" };
 var TIER_FIELDS = [
-  { key: "images", label: "Images", options: [["full", "The image, up to the size limit"], ["thumbnail", "A small preview; the image on tap"], ["tap", "Nothing until tapped"]] },
-  { key: "videos", label: "Videos", options: [["ready", "Cover and player, ready to play"], ["cover", "Cover only; the video on tap"], ["tap", "Nothing until tapped"]] },
-  { key: "audio", label: "Audio", options: [["ready", "Player reads the length"], ["tap", "Player reads nothing until played"]] },
-  { key: "documents", label: "PDFs and web pages", options: [["show", "Open in place, up to the size limit"], ["tap", "On tap"]] },
-  { key: "text", label: `Text and code (${formatBytes(TEXT_READ_BYTES)} at most)`, options: [["show", "Show"], ["tap", "On tap"]] }
+  { key: "images", title: "Images", options: [
+    ["full", "Full", "The image itself, up to the size limit."],
+    ["thumbnail", "Preview", "A small preview; the image on tap."],
+    ["tap", "Tap", "Nothing until tapped."]
+  ] },
+  { key: "videos", title: "Videos", options: [
+    ["ready", "Ready", "Cover and player; the player reads only what it needs to start."],
+    ["cover", "Cover", "The cover; the video on tap."],
+    ["tap", "Tap", "Nothing until tapped."]
+  ] },
+  { key: "audio", title: "Audio", options: [
+    ["ready", "Ready", "The player reads the length."],
+    ["tap", "Tap", "The player reads nothing until played."]
+  ] },
+  { key: "documents", title: "PDFs and web pages", options: [
+    ["show", "Show", "Open in place, up to the size limit."],
+    ["tap", "Tap", "On tap."]
+  ] },
+  { key: "text", title: "Text and code", options: [
+    ["show", "Show", `Shown in place; at most ${formatBytes(TEXT_READ_BYTES)} is read.`],
+    ["tap", "Tap", `On tap; at most ${formatBytes(TEXT_READ_BYTES)} is read.`]
+  ] }
 ];
-function settingsPage(html, store, context) {
-  const settings = store.settings;
-  const save = (next) => {
-    store.save(next);
-    context.host.requestRender();
+var LIMITS_MB = [1, 5, 25, 100];
+var UNKNOWN_OPTIONS = [
+  ["auto", "Auto", "Cellular on a phone or tablet, Wi-Fi elsewhere."],
+  ["metered", "Cellular", "Counted as cellular."],
+  ["unmetered", "Wi-Fi", "Counted as Wi-Fi."]
+];
+function choiceRow(id, title, options, selected, onSelect, extra) {
+  const chosen = options.find(([optionId]) => optionId === selected);
+  const detail = [chosen?.[2], extra].filter((part) => part !== void 0).join(" ");
+  return {
+    id,
+    title,
+    ...chosen === void 0 ? {} : { value: chosen[1] },
+    ...detail === "" ? {} : { detail },
+    choice: { options: options.map(([optionId, label]) => ({ id: optionId, label })), selected, onSelect: (next) => {
+      if (next !== selected) onSelect(next);
+    } }
   };
-  const tierSection = (tier, title) => {
-    const policy = settings[tier];
+}
+function settingsListModel(settings, network, tier, save, reset) {
+  const tierGroup = (key, heading) => {
+    const policy = settings[key];
     const set = (patch) => {
-      save({ ...settings, [tier]: { ...policy, ...patch } });
+      save({ ...settings, [key]: { ...policy, ...patch } });
     };
-    return html`<fieldset style="border:1px solid var(--pi-border);border-radius:var(--pi-radius-lg,10px);padding:var(--pi-space-3,12px);margin:0 0 var(--pi-space-4,16px);min-inline-size:0">
-      <legend style="font-weight:600;padding:0 6px">${title}</legend>
-      ${TIER_FIELDS.map((field) => html`<label style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:8px 0">
-        <span style="flex:1 1 9rem">${field.label}</span>
-        <select style="flex:1 1 14rem;min-width:0;max-width:100%" .value=${policy[field.key]} @change=${(event) => {
-      set({ [field.key]: event.target.value });
-    }}>
-          ${field.options.map(([value, words]) => html`<option value=${value} ?selected=${policy[field.key] === value}>${words}</option>`)}
-        </select>
-      </label>`)}
-      <label style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:8px 0">
-        <span style="flex:1 1 9rem">Size limit (MB)</span>
-        <input style="flex:1 1 14rem;min-width:0;max-width:100%" type="number" min="0" step="1" .value=${String(policy.autoLimitMB)} @change=${(event) => {
-      const value = Number(event.target.value);
-      if (Number.isFinite(value) && value >= 0) set({ autoLimitMB: value });
-    }} />
-      </label>
-    </fieldset>`;
+    const limits = LIMITS_MB.map((mb) => [String(mb), `${String(mb)} MB`, "Above it a photo, PDF or page waits for a tap; a preview or cover still loads."]);
+    return {
+      id: key,
+      heading,
+      rows: [
+        ...TIER_FIELDS.map((field) => choiceRow(`${key}:${field.key}`, field.title, field.options, policy[field.key], (id) => {
+          set({ [field.key]: id });
+        })),
+        choiceRow(`${key}:limit`, "Size limit", limits, String(policy.autoLimitMB), (id) => {
+          set({ autoLimitMB: Number(id) });
+        })
+      ]
+    };
   };
-  const network = store.network();
-  return html`<div style="padding:var(--pi-space-4,16px);max-width:760px;box-sizing:border-box">
-    <p style="margin-top:0">What a file the agent shows loads by itself on this device. Everything can always be loaded with a tap or downloaded; these choices stay in this browser.</p>
-    <p>Network now: <strong>${NETWORK_WORDS[network]}</strong>. Previews follow the <strong>${store.tier() === "metered" ? "cellular" : "Wi-Fi"}</strong> choices.</p>
-    ${tierSection("unmetered", "On Wi-Fi or a wired network")}
-    ${tierSection("metered", "On cellular, or with data saver on")}
-    <label style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:8px 0 var(--pi-space-4,16px)">
-      <span style="flex:1 1 9rem">When the browser does not say</span>
-      <select style="flex:1 1 14rem;min-width:0;max-width:100%" @change=${(event) => {
-    save({ ...settings, unknownAs: event.target.value });
-  }}>
-        <option value="auto" ?selected=${settings.unknownAs === "auto"}>Cellular on a phone or tablet, Wi-Fi elsewhere</option>
-        <option value="metered" ?selected=${settings.unknownAs === "metered"}>Treat it as cellular</option>
-        <option value="unmetered" ?selected=${settings.unknownAs === "unmetered"}>Treat it as Wi-Fi</option>
-      </select>
-    </label>
-    <p style="color:var(--pi-muted)">Safari and Firefox do not report Wi-Fi or cellular; Chrome on Android does. Turning on the system's data saver counts as cellular everywhere it is reported.</p>
-    <button type="button" @click=${() => {
-    store.reset();
+  return {
+    read: "ready",
+    words: { empty: "", reading: "", failed: "", stale: "" },
+    groups: [
+      {
+        id: "network",
+        heading: "This device",
+        rows: [
+          { id: "network:now", title: "Network now", value: NETWORK_WORDS[network], detail: `Previews follow the ${tier === "metered" ? "cellular" : "Wi-Fi"} choices.` },
+          choiceRow("network:unknown", "When the browser does not say", UNKNOWN_OPTIONS, settings.unknownAs, (id) => {
+            save({ ...settings, unknownAs: id });
+          }, "Chrome on Android reports the network; Safari and Firefox do not. Data saver counts as cellular.")
+        ]
+      },
+      tierGroup("unmetered", "On Wi-Fi or a wired network"),
+      { ...tierGroup("metered", "On cellular, or with data saver on"), actions: [{ id: "reset", label: "Reset to defaults", run: reset }] }
+    ],
+    notes: ["Everything can always be loaded with a tap or downloaded. These choices stay in this browser."]
+  };
+}
+function settingsPage(html, ui, store, context) {
+  if (ui?.renderList === void 0) return html`<p class="muted">This page needs a newer PI WEB on this device.</p>`;
+  const redraw = () => {
     context.host.requestRender();
-  }}>Reset to defaults</button>
-  </div>`;
+  };
+  return ui.renderList(settingsListModel(store.settings, store.network(), store.tier(), (next) => {
+    store.save(next);
+    redraw();
+  }, () => {
+    store.reset();
+    redraw();
+  }));
 }
 var plugin = {
   apiVersion: 2,
@@ -754,7 +790,7 @@ var plugin = {
           id: "settings",
           title: "File preview",
           icon: context.svg`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m3 16 5-5 4 4 3-3 6 6"></path><circle cx="15.5" cy="9" r="1.5"></circle></svg>`,
-          render: (panel) => settingsPage(html, store, panel)
+          render: (panel) => settingsPage(html, context.ui, store, panel)
         }]
       }
     };
@@ -763,5 +799,6 @@ var plugin = {
 var pi_web_plugin_default = plugin;
 export {
   pi_web_plugin_default as default,
-  previewEntryOf
+  previewEntryOf,
+  settingsListModel
 };

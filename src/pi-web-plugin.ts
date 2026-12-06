@@ -1,4 +1,4 @@
-import type { GlobalPanelContext, HtmlTemplateTag, MessageRendererViewModel, PiWebPlugin } from "@gang-of-beads/pi-web-plugin-api/plugin-api";
+import type { GlobalPanelContext, HtmlTemplateTag, MessageRendererViewModel, PiWebPlugin, PluginHostUi, PluginListGroup, PluginListModel, PluginListRow } from "@gang-of-beads/pi-web-plugin-api/plugin-api";
 import { ENTRY_TYPE, formatBytes, TEXT_READ_BYTES } from "./fileKinds.js";
 import type { PreviewSettings, TierPolicy } from "./networkPolicy.js";
 import { defineCard, setCardHost, type PageFile } from "./previewCard.js";
@@ -32,56 +32,95 @@ export function previewEntryOf(payload: unknown): { files: PageFile[]; caption?:
   };
 }
 
-const NETWORK_WORDS = { unmetered: "Wi-Fi or wired", metered: "cellular or data saver", unknown: "not reported by this browser" } as const;
+const NETWORK_WORDS = { unmetered: "Wi-Fi or wired", metered: "Cellular or data saver", unknown: "Not reported" } as const;
 
-const TIER_FIELDS: readonly { key: keyof Omit<TierPolicy, "autoLimitMB">; label: string; options: readonly (readonly [string, string])[] }[] = [
-  { key: "images", label: "Images", options: [["full", "The image, up to the size limit"], ["thumbnail", "A small preview; the image on tap"], ["tap", "Nothing until tapped"]] },
-  { key: "videos", label: "Videos", options: [["ready", "Cover and player, ready to play"], ["cover", "Cover only; the video on tap"], ["tap", "Nothing until tapped"]] },
-  { key: "audio", label: "Audio", options: [["ready", "Player reads the length"], ["tap", "Player reads nothing until played"]] },
-  { key: "documents", label: "PDFs and web pages", options: [["show", "Open in place, up to the size limit"], ["tap", "On tap"]] },
-  { key: "text", label: `Text and code (${formatBytes(TEXT_READ_BYTES)} at most)`, options: [["show", "Show"], ["tap", "On tap"]] },
+type Option = readonly [id: string, label: string, detail: string];
+type TierField = keyof Omit<TierPolicy, "autoLimitMB">;
+
+/** Short labels for the row's buttons; the detail line says what the chosen one does. */
+const TIER_FIELDS: readonly { key: TierField; title: string; options: readonly Option[] }[] = [
+  { key: "images", title: "Images", options: [
+    ["full", "Full", "The image itself, up to the size limit."],
+    ["thumbnail", "Preview", "A small preview; the image on tap."],
+    ["tap", "Tap", "Nothing until tapped."],
+  ] },
+  { key: "videos", title: "Videos", options: [
+    ["ready", "Ready", "Cover and player; the player reads only what it needs to start."],
+    ["cover", "Cover", "The cover; the video on tap."],
+    ["tap", "Tap", "Nothing until tapped."],
+  ] },
+  { key: "audio", title: "Audio", options: [
+    ["ready", "Ready", "The player reads the length."],
+    ["tap", "Tap", "The player reads nothing until played."],
+  ] },
+  { key: "documents", title: "PDFs and web pages", options: [
+    ["show", "Show", "Open in place, up to the size limit."],
+    ["tap", "Tap", "On tap."],
+  ] },
+  { key: "text", title: "Text and code", options: [
+    ["show", "Show", `Shown in place; at most ${formatBytes(TEXT_READ_BYTES)} is read.`],
+    ["tap", "Tap", `On tap; at most ${formatBytes(TEXT_READ_BYTES)} is read.`],
+  ] },
 ];
 
-function settingsPage(html: HtmlTemplateTag, store: PreviewSettingsStore, context: GlobalPanelContext) {
-  const settings = store.settings;
-  const save = (next: PreviewSettings): void => {
-    store.save(next);
-    context.host.requestRender();
+const LIMITS_MB = [1, 5, 25, 100] as const;
+
+const UNKNOWN_OPTIONS: readonly Option[] = [
+  ["auto", "Auto", "Cellular on a phone or tablet, Wi-Fi elsewhere."],
+  ["metered", "Cellular", "Counted as cellular."],
+  ["unmetered", "Wi-Fi", "Counted as Wi-Fi."],
+];
+
+function choiceRow(id: string, title: string, options: readonly Option[], selected: string, onSelect: (id: string) => void, extra?: string): PluginListRow {
+  const chosen = options.find(([optionId]) => optionId === selected);
+  const detail = [chosen?.[2], extra].filter((part) => part !== undefined).join(" ");
+  return {
+    id,
+    title,
+    ...(chosen === undefined ? {} : { value: chosen[1] }),
+    ...(detail === "" ? {} : { detail }),
+    choice: { options: options.map(([optionId, label]) => ({ id: optionId, label })), selected, onSelect: (next) => { if (next !== selected) onSelect(next); } },
   };
-  const tierSection = (tier: "unmetered" | "metered", title: string) => {
-    const policy = settings[tier];
-    const set = (patch: Partial<TierPolicy>): void => { save({ ...settings, [tier]: { ...policy, ...patch } }); };
-    return html`<fieldset style="border:1px solid var(--pi-border);border-radius:var(--pi-radius-lg,10px);padding:var(--pi-space-3,12px);margin:0 0 var(--pi-space-4,16px);min-inline-size:0">
-      <legend style="font-weight:600;padding:0 6px">${title}</legend>
-      ${TIER_FIELDS.map((field) => html`<label style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:8px 0">
-        <span style="flex:1 1 9rem">${field.label}</span>
-        <select style="flex:1 1 14rem;min-width:0;max-width:100%" .value=${policy[field.key]} @change=${(event: Event) => { set({ [field.key]: (event.target as HTMLSelectElement).value } as Partial<TierPolicy>); }}>
-          ${field.options.map(([value, words]) => html`<option value=${value} ?selected=${policy[field.key] === value}>${words}</option>`)}
-        </select>
-      </label>`)}
-      <label style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:8px 0">
-        <span style="flex:1 1 9rem">Size limit (MB)</span>
-        <input style="flex:1 1 14rem;min-width:0;max-width:100%" type="number" min="0" step="1" .value=${String(policy.autoLimitMB)} @change=${(event: Event) => { const value = Number((event.target as HTMLInputElement).value); if (Number.isFinite(value) && value >= 0) set({ autoLimitMB: value }); }} />
-      </label>
-    </fieldset>`;
+}
+
+/** The settings page as the host's list: one group per network, a row per kind of file, the chosen option in its detail. */
+export function settingsListModel(settings: PreviewSettings, network: keyof typeof NETWORK_WORDS, tier: "unmetered" | "metered", save: (next: PreviewSettings) => void, reset: () => void): PluginListModel {
+  const tierGroup = (key: "unmetered" | "metered", heading: string): PluginListGroup => {
+    const policy = settings[key];
+    const set = (patch: Partial<TierPolicy>): void => { save({ ...settings, [key]: { ...policy, ...patch } }); };
+    const limits: readonly Option[] = LIMITS_MB.map((mb) => [String(mb), `${String(mb)} MB`, "Above it a photo, PDF or page waits for a tap; a preview or cover still loads."] as const);
+    return {
+      id: key,
+      heading,
+      rows: [
+        ...TIER_FIELDS.map((field) => choiceRow(`${key}:${field.key}`, field.title, field.options, policy[field.key], (id) => { set({ [field.key]: id } as Partial<TierPolicy>); })),
+        choiceRow(`${key}:limit`, "Size limit", limits, String(policy.autoLimitMB), (id) => { set({ autoLimitMB: Number(id) }); }),
+      ],
+    };
   };
-  const network = store.network();
-  return html`<div style="padding:var(--pi-space-4,16px);max-width:760px;box-sizing:border-box">
-    <p style="margin-top:0">What a file the agent shows loads by itself on this device. Everything can always be loaded with a tap or downloaded; these choices stay in this browser.</p>
-    <p>Network now: <strong>${NETWORK_WORDS[network]}</strong>. Previews follow the <strong>${store.tier() === "metered" ? "cellular" : "Wi-Fi"}</strong> choices.</p>
-    ${tierSection("unmetered", "On Wi-Fi or a wired network")}
-    ${tierSection("metered", "On cellular, or with data saver on")}
-    <label style="display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:8px 0 var(--pi-space-4,16px)">
-      <span style="flex:1 1 9rem">When the browser does not say</span>
-      <select style="flex:1 1 14rem;min-width:0;max-width:100%" @change=${(event: Event) => { save({ ...settings, unknownAs: (event.target as HTMLSelectElement).value as PreviewSettings["unknownAs"] }); }}>
-        <option value="auto" ?selected=${settings.unknownAs === "auto"}>Cellular on a phone or tablet, Wi-Fi elsewhere</option>
-        <option value="metered" ?selected=${settings.unknownAs === "metered"}>Treat it as cellular</option>
-        <option value="unmetered" ?selected=${settings.unknownAs === "unmetered"}>Treat it as Wi-Fi</option>
-      </select>
-    </label>
-    <p style="color:var(--pi-muted)">Safari and Firefox do not report Wi-Fi or cellular; Chrome on Android does. Turning on the system's data saver counts as cellular everywhere it is reported.</p>
-    <button type="button" @click=${() => { store.reset(); context.host.requestRender(); }}>Reset to defaults</button>
-  </div>`;
+  return {
+    read: "ready",
+    words: { empty: "", reading: "", failed: "", stale: "" },
+    groups: [
+      {
+        id: "network",
+        heading: "This device",
+        rows: [
+          { id: "network:now", title: "Network now", value: NETWORK_WORDS[network], detail: `Previews follow the ${tier === "metered" ? "cellular" : "Wi-Fi"} choices.` },
+          choiceRow("network:unknown", "When the browser does not say", UNKNOWN_OPTIONS, settings.unknownAs, (id) => { save({ ...settings, unknownAs: id as PreviewSettings["unknownAs"] }); }, "Chrome on Android reports the network; Safari and Firefox do not. Data saver counts as cellular."),
+        ],
+      },
+      tierGroup("unmetered", "On Wi-Fi or a wired network"),
+      { ...tierGroup("metered", "On cellular, or with data saver on"), actions: [{ id: "reset", label: "Reset to defaults", run: reset }] },
+    ],
+    notes: ["Everything can always be loaded with a tap or downloaded. These choices stay in this browser."],
+  };
+}
+
+function settingsPage(html: HtmlTemplateTag, ui: PluginHostUi | undefined, store: PreviewSettingsStore, context: GlobalPanelContext) {
+  if (ui?.renderList === undefined) return html`<p class="muted">This page needs a newer PI WEB on this device.</p>`;
+  const redraw = (): void => { context.host.requestRender(); };
+  return ui.renderList(settingsListModel(store.settings, store.network(), store.tier(), (next) => { store.save(next); redraw(); }, () => { store.reset(); redraw(); }));
 }
 
 const plugin: PiWebPlugin = {
@@ -113,7 +152,7 @@ const plugin: PiWebPlugin = {
           id: "settings",
           title: "File preview",
           icon: context.svg`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m3 16 5-5 4 4 3-3 6 6"></path><circle cx="15.5" cy="9" r="1.5"></circle></svg>`,
-          render: (panel) => settingsPage(html, store, panel),
+          render: (panel) => settingsPage(html, context.ui, store, panel),
         }],
       },
     };
