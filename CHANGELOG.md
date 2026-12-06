@@ -1,0 +1,7 @@
+# Changelog
+
+## 0.1.0
+
+- First release. The agent shows files with `show_file`, and PI WEB draws them natively in the transcript: images (full screen on tap), video and audio in the browser's players with seeking, PDFs and web pages in place, Markdown, CSV, JSON and other text, and a download for every file. A HEIC photo or an AVI video gets a preview the agent's machine makes, with the original as a download.
+- Nothing loads until a card is near the screen, and then only what **Go to → File preview** allows on this device's network: by default the full image and a ready player on Wi-Fi, thumbnails and covers on cellular or with data saver, the rest on tap.
+- The files travel on PI WEB's extension bus: the page asks by id, the extension names the file, and PI WEB streams it with byte ranges under its own preview rules, also from a remote machine.

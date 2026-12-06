@@ -1,0 +1,75 @@
+{
+  "name": "@gang-of-beads/pi-web-file-preview",
+  "version": "0.1.0",
+  "description": "Pi package that lets the agent show files in PI WEB: images, video and audio that play and seek, PDFs, web pages and text, drawn natively with a download, loaded lazily by a per-device Wi-Fi and cellular policy.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi-web",
+    "pi-web-plugin",
+    "file-preview"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Gang-of-Beads/pi-web-file-preview.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Gang-of-Beads/pi-web-file-preview/issues"
+  },
+  "homepage": "https://github.com/Gang-of-Beads/pi-web-file-preview#readme",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "pi": {
+    "extensions": [
+      "./dist/extension.js"
+    ]
+  },
+  "piWeb": {
+    "plugins": [
+      {
+        "id": "file-preview",
+        "browserRoot": "dist/browser",
+        "module": "dist/browser/pi-web-plugin.js"
+      }
+    ],
+    "bus": {
+      "file-preview:file": { "kind": "resource" },
+      "file-preview:info": { "kind": "request" },
+      "file-preview:text": { "kind": "request" },
+      "file-preview:shown": { "kind": "state" }
+    }
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build && git diff --exit-code -- dist"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.8.0",
+    "@gang-of-beads/pi-web-plugin-api": "file:/tmp/orgreview/pi-web/packages/pi-web-plugin-api",
+    "@types/node": "^24.13.3",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^20.11.1",
+    "lit": "^3.3.3",
+    "typebox": "^1.4.8",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10"
+  }
+}
