@@ -355,6 +355,8 @@ function filePreview(pi, options = {}) {
   const media = options.media ?? new Media();
   const shown = /* @__PURE__ */ new Map();
   let entries;
+  let session;
+  let pending = [];
   const publish = () => {
     const recent = [...shown.values()].slice(-MAX_SHOWN_PUBLISHED).map(({ path: _path, ...rest }) => rest);
     pi.events.emit(CHANNELS.shown, recent);
@@ -370,12 +372,22 @@ function filePreview(pi, options = {}) {
     publish();
   };
   pi.on("session_start", (_event, ctx) => {
+    session = /* @__PURE__ */ new Set();
+    pending = [];
     rebuild(ctx);
   });
   pi.on("session_tree", (_event, ctx) => {
-    rebuild(ctx);
+    if (session !== void 0) rebuild(ctx);
   });
-  let pending = [];
+  pi.on("session_shutdown", () => {
+    const closing = session;
+    session = void 0;
+    entries = void 0;
+    pending = [];
+    shown.clear();
+    closing?.forEach((cancel) => cancel());
+    closing?.clear();
+  });
   const flush = () => {
     for (const entry of pending) pi.appendEntry(ENTRY_TYPE, entry);
     pending = [];
@@ -412,15 +424,21 @@ function filePreview(pi, options = {}) {
   const answer = (channel, handle) => {
     pi.events.on(`${channel}:request`, (data) => {
       const request = record(data);
-      if (request === void 0) return;
+      const owner = session;
+      if (request === void 0 || owner === void 0) return;
       const id = request["id"];
-      void handle(record(request["input"]) ?? {}).then(
-        (result) => {
-          pi.events.emit(`${channel}:response`, { id, result });
-        },
-        (error) => {
-          pi.events.emit(`${channel}:response`, { id, error: errorWords(error) });
-        }
+      const respond = (answer2) => {
+        pi.events.emit(`${channel}:response`, { id, ...answer2 });
+      };
+      const cancel = () => respond({ error: "The preview session ended." });
+      owner.add(cancel);
+      const reply = (answer2) => {
+        owner.delete(cancel);
+        if (session === owner) respond(answer2);
+      };
+      return handle(record(request["input"]) ?? {}).then(
+        (result) => reply({ result }),
+        (error) => reply({ error: errorWords(error) })
       );
     });
   };
@@ -452,11 +470,14 @@ function filePreview(pi, options = {}) {
     ],
     parameters,
     async execute(toolCallId, params, _signal, _onUpdate, ctx) {
+      const owner = session;
+      if (owner === void 0) throw new Error("No active session to show files in.");
+      const cwd = ctx.cwd;
       const caption = params.caption?.trim();
       const files = [];
       const refused = [];
       for (const raw of params.paths) {
-        const path = resolveAgentPath(ctx.cwd, raw);
+        const path = resolveAgentPath(cwd, raw);
         try {
           const stats = await stat2(path);
           if (!stats.isFile()) {
@@ -477,10 +498,11 @@ function filePreview(pi, options = {}) {
           refused.push({ path: raw, reason: errorWords(error) });
         }
       }
+      if (session !== owner) throw new Error("The session ended before the files could be shown.");
       remember(files);
       if (files.length > 0) {
-        publish();
         pending.push({ files: files.map(({ id, name, size, modifiedAt }) => ({ id, name, size, modifiedAt })), ...caption === void 0 || caption === "" ? {} : { caption } });
+        publish();
       }
       const lines = [
         ...files.length === 0 ? [] : [`Shown to the user in PI WEB${caption === void 0 || caption === "" ? "" : ` ("${caption}")`}:`],

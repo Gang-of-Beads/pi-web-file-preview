@@ -80,6 +80,8 @@ export default function filePreview(pi: ExtensionAPI, options: { readonly media?
   const media = options.media ?? new Media();
   const shown = new Map<string, ShownFile>();
   let entries: (() => readonly unknown[]) | undefined;
+  let session: Set<() => void> | undefined;
+  let pending: PreviewEntry[] = [];
 
   const publish = (): void => {
     const recent = [...shown.values()].slice(-MAX_SHOWN_PUBLISHED).map(({ path: _path, ...rest }) => rest);
@@ -98,11 +100,23 @@ export default function filePreview(pi: ExtensionAPI, options: { readonly media?
     publish();
   };
 
-  pi.on("session_start", (_event, ctx) => { rebuild(ctx); });
-  pi.on("session_tree", (_event, ctx) => { rebuild(ctx); });
+  pi.on("session_start", (_event, ctx) => {
+    session = new Set();
+    pending = [];
+    rebuild(ctx);
+  });
+  pi.on("session_tree", (_event, ctx) => { if (session !== undefined) rebuild(ctx); });
+  pi.on("session_shutdown", () => {
+    const closing = session;
+    session = undefined;
+    entries = undefined;
+    pending = [];
+    shown.clear();
+    closing?.forEach((cancel) => cancel());
+    closing?.clear();
+  });
 
   /** What this turn showed, written as the turn ends so the previews stand after its tool events. */
-  let pending: PreviewEntry[] = [];
   const flush = (): void => {
     for (const entry of pending) pi.appendEntry(ENTRY_TYPE, entry);
     pending = [];
@@ -141,11 +155,21 @@ export default function filePreview(pi: ExtensionAPI, options: { readonly media?
   const answer = (channel: string, handle: Answer): void => {
     pi.events.on(`${channel}:request`, (data: unknown) => {
       const request = record(data);
-      if (request === undefined) return;
+      const owner = session;
+      if (request === undefined || owner === undefined) return;
       const id = request["id"];
-      void handle(record(request["input"]) ?? {}).then(
-        (result) => { pi.events.emit(`${channel}:response`, { id, result }); },
-        (error: unknown) => { pi.events.emit(`${channel}:response`, { id, error: errorWords(error) }); },
+      const respond = (answer: { result: unknown } | { error: string }): void => {
+        pi.events.emit(`${channel}:response`, { id, ...answer });
+      };
+      const cancel = () => respond({ error: "The preview session ended." });
+      owner.add(cancel);
+      const reply = (answer: { result: unknown } | { error: string }): void => {
+        owner.delete(cancel);
+        if (session === owner) respond(answer);
+      };
+      return handle(record(request["input"]) ?? {}).then(
+        (result) => reply({ result }),
+        (error: unknown) => reply({ error: errorWords(error) }),
       );
     });
   };
@@ -182,11 +206,14 @@ export default function filePreview(pi: ExtensionAPI, options: { readonly media?
     ],
     parameters,
     async execute(toolCallId: string, params: Parameters, _signal: AbortSignal | undefined, _onUpdate: unknown, ctx: ExtensionContext) {
+      const owner = session;
+      if (owner === undefined) throw new Error("No active session to show files in.");
+      const cwd = ctx.cwd;
       const caption = params.caption?.trim();
       const files: ShownFile[] = [];
       const refused: { path: string; reason: string }[] = [];
       for (const raw of params.paths) {
-        const path = resolveAgentPath(ctx.cwd, raw);
+        const path = resolveAgentPath(cwd, raw);
         try {
           const stats = await stat(path);
           if (!stats.isFile()) { refused.push({ path: raw, reason: stats.isDirectory() ? "a folder, not a file" : "not a regular file" }); continue; }
@@ -204,10 +231,11 @@ export default function filePreview(pi: ExtensionAPI, options: { readonly media?
           refused.push({ path: raw, reason: errorWords(error) });
         }
       }
+      if (session !== owner) throw new Error("The session ended before the files could be shown.");
       remember(files);
       if (files.length > 0) {
-        publish();
         pending.push({ files: files.map(({ id, name, size, modifiedAt }) => ({ id, name, size, modifiedAt })), ...(caption === undefined || caption === "" ? {} : { caption }) });
+        publish();
       }
       const lines = [
         ...(files.length === 0 ? [] : [`Shown to the user in PI WEB${caption === undefined || caption === "" ? "" : ` ("${caption}")`}:`]),

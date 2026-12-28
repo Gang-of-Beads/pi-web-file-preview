@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Close or archive a session while previews are loading without sending late file details to the closed session. Reopening a conversation still restores its previews from the saved tool results.
+
 ## 0.1.1
 
 - **Go to → File preview** is drawn as PI WEB's own list, like the Updates page: a group per network, each kind of file a row of short options with what the chosen one does under it, the size limit as 1, 5, 25 or 100 MB, and Reset under the last group.
