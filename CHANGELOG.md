@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Close or archive a session while previews are loading without sending late file details to the closed session. Reopening a conversation still restores its previews from the saved tool results.
 
